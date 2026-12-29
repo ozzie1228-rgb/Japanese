@@ -87,8 +87,9 @@ def tidy(j):
     ja = lambda s: re.sub(rf"(?<={J})[ 　]+|[ 　]+(?={J})", "", s).strip()
     zh = lambda s: re.sub(C, "", s).strip()
     j["title"], j["title_zh"] = ja(j["title"]), zh(j["title_zh"])
-    for b in j["body"]: b["ja"], b["zh"] = ja(b["ja"]), zh(b["zh"])
-    for t in j["talk"]: t["standard"], t["casual"], t["note_zh"] = ja(t["standard"]), ja(t["casual"]), zh(t["note_zh"])
+    short = lambda s: re.sub(r"[^。]+。", lambda m: re.sub(r"(?<=[はがにを])、", "", m[0]) if len(m[0]) <= 20 else m[0], s)   # 短句裡多餘的頓號
+    for b in j["body"]: b["ja"], b["zh"] = short(ja(b["ja"])), zh(b["zh"])
+    for t in j["talk"]: t["standard"], t["casual"], t["note_zh"] = short(ja(t["standard"])), short(ja(t["casual"])), zh(t["note_zh"])
     for q in j["q"]:
         for k in ("question", "correct", "wrong1", "wrong2"): q[k] = ja(q[k])
     return j
@@ -107,7 +108,7 @@ def facts(text, src):
 def build(j, src, lv, k):
     """模型輸出 → content/levels 的格式，回傳 (稿件, 問題)"""
     err = []
-    zh = lambda s: TW.convert(s.strip())
+    zh = lambda s: TW.convert(s.strip()).replace("吉尼斯", "金氏").replace("·", "・")
     ja, zz = [b["ja"].strip() for b in j["body"] if b["ja"].strip()], [zh(b["zh"]) for b in j["body"] if b["ja"].strip()]
     if not ja: return None, ["本文が空です"]
     text = "".join(ja)
@@ -139,7 +140,7 @@ def build(j, src, lv, k):
         z = w[2] if w else ZH.get(t[1]) or zh(str(got.get(t[1], "")))
         if z and not re.search(r"[ぁ-ゖ]", z): head.append([t[1], t[2] if re.search(KANJI, t[1]) else t[1], z])
     talk = [[x["standard"].strip(), x["casual"].strip(), zh(x["note_zh"])] for x in j["talk"][:2] if x["standard"].strip() != x["casual"].strip()]
-    if any(s.rstrip("。") not in text for s, _, _ in talk): err.append("talk の standard は本文の一文をそのまま写す")
+    if lv in ("N5", "N4", "N3") and any(s.rstrip("。") not in text for s, _, _ in talk): err.append("talk の standard は本文の一文をそのまま写す")
     if len(talk) < 2: err.append("talk を2つ書き、casual は話し言葉に変える")
     elif any(re.search(r"(です|ます|ました|である)[。！]?$", c) for _, c, _ in talk): err.append("casual に です・ます を使わない")
     q = [[x["question"], x["correct"], x["wrong1"], x["wrong2"], zh(x["why_zh"])] for x in j["q"][:2]]

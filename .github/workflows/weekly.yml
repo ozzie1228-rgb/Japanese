@@ -3,9 +3,6 @@ on:
   schedule:
     - cron: "17 18 * * 5"   # 台灣每週六 02:17
   workflow_dispatch:
-  push:
-    branches-ignore: [main]
-    paths: ["scripts/write_levels.py", ".github/workflows/weekly.yml"]
 permissions:
   contents: write
 concurrency:
@@ -22,7 +19,7 @@ jobs:
         level: [N5, N4, N3, N2, N1]
     env:
       MODEL: gemma4:26b-a4b-it-qat
-      PER_LEVEL: ${{ github.event_name == 'push' && '1' || '2' }}
+      PER_LEVEL: "2"
       GITHUB_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
