@@ -137,14 +137,31 @@ def sources():
     return soft, out
 
 
-def main():
+def merge():
+    """把五個級別的結果合成當週檔案"""
     path = SRC / f"{TODAY}.json"
+    items = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    have = {a["id"] for a in items}
+    for f in sorted((ROOT / "out").rglob("*.json")):
+        items += [a for a in json.loads(f.read_text(encoding="utf-8")) if a["id"] not in have]
+    if items:
+        path.write_text(json.dumps(items, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print("合併", len(items), "篇")
+
+
+def main():
+    if sys.argv[1:2] == ["merge"]:
+        return merge()
+    only = sys.argv[1] if len(sys.argv) > 1 else None
+    path = ROOT / "out" / f"{only or 'all'}.json"
+    path.parent.mkdir(exist_ok=True)
     soft, news = sources()
     print("可用素材", len(news), [a["title"][:14] for a in soft])
-    done, taken = json.loads(path.read_text(encoding="utf-8")) if path.exists() else [], set()
-    for lv in LEVELS:
+    done, taken = [], set()
+    for lv in [only] if only else LEVELS:
         pool, ok = list(news if lv in ("N2", "N1") else soft), 0
-        pool.sort(key=lambda a: a["url"] in taken)   # 盡量不同級用不同題材
+        s = LEVELS.index(lv) if len(pool) > PER_LEVEL else 0   # 各級錯開題材
+        pool = pool[s % max(1, len(pool)):] + pool[:s % max(1, len(pool))] if lv in ("N4", "N3", "N1") else pool
         for k, src in enumerate(pool[:PER_LEVEL + 2]):
             if ok == PER_LEVEL: break
             msgs = [{"role": "user", "content": prompt(src, lv)}]
@@ -156,7 +173,7 @@ def main():
                 if not err:
                     done.append(a); taken.add(src["url"]); ok += 1
                     print("✓", lv, a["title"], f"第{n + 1}次", flush=True); break
-                print("✗", lv, src["title"][:14], err, flush=True)
+                print("✗", lv, src["title"][:14], err, "｜", "".join(a["ja"])[:160] if a else "", flush=True)
                 msgs = msgs[:1] + [{"role": "assistant", "content": json.dumps(j, ensure_ascii=False)}, {"role": "user", "content": "次の問題を直して、全部もう一度書いてください：\n- " + "\n- ".join(err)}]
     if done:
         path.write_text(json.dumps(done, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
