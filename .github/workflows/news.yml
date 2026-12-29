@@ -2,7 +2,6 @@ name: 每日時事與閱讀素材
 on:
   schedule:
     - cron: "37 20 * * *"   # 台灣 04:37
-    - cron: "37 9 * * *"    # 台灣 17:37
   workflow_dispatch:
   push:
     paths: ["scripts/**", "content/**", ".github/workflows/news.yml"]

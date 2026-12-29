@@ -1,0 +1,44 @@
+name: 每週分級時事（免費開源模型）
+on:
+  schedule:
+    - cron: "17 18 * * 5"   # 台灣每週六 02:17
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths: ["scripts/write_levels.py", ".github/workflows/weekly.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: news-${{ github.ref }}
+jobs:
+  write:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      MODEL: gemma3:12b
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r scripts/requirements.txt opencc-python-reimplemented==0.1.7
+      - uses: actions/cache@v4
+        with: { path: .cache, key: "jmdict-1" }
+      - name: 安裝模型
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          sleep 5
+          ollama pull "$MODEL"
+      - name: 改寫
+        run: cd scripts && timeout 300m python -u write_levels.py
+      - name: 產生網站資料
+        run: python scripts/build_levels.py
+      - name: 存回儲存庫
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add content/levels data assets/furi.js
+          git diff --cached --quiet && exit 0
+          git commit -m "每週分級時事 $(TZ=Asia/Taipei date +%F)"
+          git pull --rebase
+          git push

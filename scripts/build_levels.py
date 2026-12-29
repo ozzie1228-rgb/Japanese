@@ -24,8 +24,10 @@ def article(a, day):
     """檢查格式與難度，回傳 (網站資料, 問題清單)"""
     err = []
     need = {"id": str, "lv": str, "title": str, "title_zh": str, "src": str, "url": str, "lic": str, "ja": list, "zh": list, "vocab": list, "idioms": list, "grammar": list, "talk": list, "q": list}
+    if a.get("auto"):  # 自動改寫稿：文法由網站比對清單，慣用語可省略
+        a = {"idioms": [], "grammar": [], **a}
     for k, t in need.items():
-        if not isinstance(a.get(k), t) or not a[k]:
+        if not isinstance(a.get(k), t) or not a[k] and not (a.get("auto") and k in ("idioms", "grammar")):
             return None, [f"缺少或格式錯誤：{k}"]
     for k, n in (("vocab", 3), ("idioms", 3), ("grammar", 5), ("talk", 3), ("q", 5)):
         if any(not isinstance(x, list) or len(x) != n or not all(isinstance(s, str) and s for s in x) for x in a[k]):
@@ -58,6 +60,10 @@ def article(a, day):
            "grammar": [[mark_ja(p).replace("末[まつ]に", "末[すえ]に"), m, n, mark(e), z] for p, m, n, e, z in a["grammar"]],
            "talk": [[mark(s), mark(c), n] for s, c, n in a["talk"]],
            "q": [{"q": mark(q), "o": [mark(x) for x in o], "a": w} for q, *o, w in a["q"]]}
+    if a.get("auto"):
+        out["auto"] = 1
+        for k in ("idioms", "grammar"):
+            if not a[k]: del out[k]
     print(f"  {a['lv']} {a['id']}：{share:.0%} 在等級內，{body['n']} 字；其他超出的字 {len(left)}")
     return out, err
 

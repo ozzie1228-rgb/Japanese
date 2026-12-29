@@ -179,7 +179,7 @@ async function listLit(){
 async function openArt(kind, id, part = 0){
   try {
     if (kind === 'graded') { const a = (await loadJSON('data/readings.json')).find(x => x.id === id); art = { ...a, key:'g:' + id, by:'本站撰寫的分級讀物' }; }
-    else if (kind === 'lv') { const a = (await loadJSON(`data/levels/${S.level}.json`)).find(x => x.id === id); art = { ...a, key:'v:' + a.date + a.id, by:`依「${a.src}」的內容改寫成 ${a.lv} 程度（${a.lic}），改寫與解說由 AI 撰寫。` }; }
+    else if (kind === 'lv') { const a = (await loadJSON(`data/levels/${S.level}.json`)).find(x => x.id === id); art = { ...a, key:'v:' + a.date + a.id, by:`依「${a.src}」的內容改寫成 ${a.lv} 程度（${a.lic}），${a.auto ? '由開源 AI 模型自動改寫，未經人工校對' : '改寫與解說由 AI 撰寫'}。` }; }
     else if (kind === 'news') { const a = (await loadJSON(`data/news/${newsDay}.json`)).articles[id]; art = { ...a, key:'n:' + a.url, by:`出典：${a.name}（${a.lic}）。加上標音與段落節錄，由本站加工。` }; }
     else { const w = await loadJSON(`data/lit/${id}.json`); art = { ...w.parts[part], key:`l:${id}:${part}`, tt:[(w.rt || w.title) + (w.parts.length > 1 ? `（${part + 1} / ${w.parts.length}）` : '')], url:w.url, by:`${w.author}。底本：青空文庫。`, next:part + 1 < w.parts.length ? [id, part + 1] : null }; }
   } catch (e) { showToast('文章載入失敗，請稍後再試', '⚠️'); return; }
