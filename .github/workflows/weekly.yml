@@ -9,7 +9,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: news-${{ github.ref }}
+  group: weekly-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   write:
