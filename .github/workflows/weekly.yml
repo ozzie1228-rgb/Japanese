@@ -17,9 +17,11 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      matrix: { level: [N5, N4, N3, N2, N1] }
+      matrix:
+        level: [N5, N3]
+        model: ["gemma4:26b-a4b-it-qat", "gemma4:12b-it-qat", "qwen3.5:9b"]
     env:
-      MODEL: gemma3:12b
+      MODEL: ${{ matrix.model }}
       PER_LEVEL: ${{ github.event_name == 'push' && '1' || '2' }}
       GITHUB_TOKEN: ${{ github.token }}
     steps:
@@ -32,15 +34,17 @@ jobs:
       - name: 安裝模型
         run: |
           curl -fsSL https://ollama.com/install.sh | sh
-          sleep 5
-          ollama pull "$MODEL"
+          sudo fallocate -l 12G /mnt/sw && sudo chmod 600 /mnt/sw && sudo mkswap /mnt/sw && sudo swapon /mnt/sw || true
+          for i in $(seq 30); do curl -fs http://127.0.0.1:11434/api/version && break; [ $i = 5 ] && (nohup ollama serve >/tmp/ollama.log 2>&1 &); sleep 2; done
+          for i in 1 2 3; do ollama pull "$MODEL" && break; sleep 10; done
+          free -g; df -h / /mnt | cat
       - name: 改寫
         run: cd scripts && timeout 90m python -u write_levels.py ${{ matrix.level }}
       - uses: actions/upload-artifact@v4
-        with: { name: "out-${{ matrix.level }}", path: out, if-no-files-found: ignore }
+        with: { name: "out-${{ matrix.level }}-${{ strategy.job-index }}", path: out, if-no-files-found: ignore }
   publish:
     needs: write
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && github.event_name != 'push' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
