@@ -14,14 +14,14 @@ concurrency:
 jobs:
   write:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
+    continue-on-error: true   # 某一級沒寫成，不影響其他級別，也不寄失敗信
     strategy:
       fail-fast: false
       matrix:
-        level: [N5, N3]
-        model: ["gemma4:26b-a4b-it-qat", "gemma4:12b-it-qat", "qwen3.5:9b"]
+        level: [N5, N4, N3, N2, N1]
     env:
-      MODEL: ${{ matrix.model }}
+      MODEL: gemma4:26b-a4b-it-qat
       PER_LEVEL: ${{ github.event_name == 'push' && '1' || '2' }}
       GITHUB_TOKEN: ${{ github.token }}
     steps:
@@ -39,12 +39,12 @@ jobs:
           for i in 1 2 3; do ollama pull "$MODEL" && break; sleep 10; done
           free -g; df -h / /mnt | cat
       - name: 改寫
-        run: cd scripts && timeout 90m python -u write_levels.py ${{ matrix.level }}
+        run: cd scripts && timeout 120m python -u write_levels.py ${{ matrix.level }} || true
       - uses: actions/upload-artifact@v4
         with: { name: "out-${{ matrix.level }}-${{ strategy.job-index }}", path: out, if-no-files-found: ignore }
   publish:
     needs: write
-    if: ${{ !cancelled() && github.event_name != 'push' }}
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

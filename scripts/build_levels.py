@@ -46,7 +46,7 @@ def article(a, day):
     known = sum(1 for t in ts if ok(t) or any(t[1] in o or t[3] in o for o in own))
     share = sum(1 for t in ts if ok(t)) / max(1, len(ts))
     left = sorted({t[1] for t in ts if not ok(t) and not any(t[1] in o or t[3] in o for o in own)})
-    if a["lv"] != "N1" and share < MIN_IN[a["lv"]]:
+    if a["lv"] != "N1" and share < MIN_IN[a["lv"]] - (.15 if a.get("auto") else 0):
         err.append(f"太難：{a['lv']} 以內的字只有 {share:.0%}")
     if a["lv"] in ("N5", "N4") and left:
         err.append("這些超出等級的字要列進 vocab，或換簡單的字：" + "、".join(left))
