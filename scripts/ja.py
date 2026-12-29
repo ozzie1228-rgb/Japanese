@@ -14,8 +14,8 @@ FIX = [(re.compile(rf"(?<![十百千〇一二三四五六七八九]){k}"), v) fo
     "九時": "くじ", "七時": "しちじ", "四時": "よじ", "四人": "よにん", "七人": "しちにん", "一人": "ひとり", "二人": "ふたり",
     "二日": "ふつか", "三日": "みっか", "四日": "よっか", "五日": "いつか", "六日": "むいか", "七日": "なのか", "八日": "ようか", "九日": "ここのか", "十日": "とおか",
     "四月": "しがつ", "七月": "しちがつ", "九月": "くがつ"}.items()] + [(re.compile(k), v) for k, v in {
-    "明日": "あした", "日本(?![一-鿿])": "にほん", "何時(?=[にからま])": "なんじ", "台北": "たいぺい", "何か": "なにか"}.items()]
-SKIP = {"こと", "よう", "もの", "ため", "よる", "とき", "ところ", "つく", "つつ", "そう", "ある", "する", "いう", "はず", "わけ", "すむ"}
+    "明日": "あした", "日本(?![一-鿿])": "にほん", "何時(?=[にからま])": "なんじ", "何(?=を)": "なに", "(?<![一-鿿])私(?![一-鿿])": "わたし", "(?<![十百千〇一-九])一回": "いっかい", "台北": "たいぺい", "何か": "なにか"}.items()]
+SKIP = {"こと", "よう", "もの", "ため", "よる", "とき", "ところ", "つく", "つつ", "そう", "ある", "する", "いう", "はず", "わけ", "すむ", "しれる"}
 CONTENT = {"名詞", "動詞", "形容詞", "副詞", "形状詞", "連体詞", "接続詞", "感動詞"}
 
 
@@ -57,6 +57,9 @@ def load_vocab():
                 if k:
                     out.setdefault(k.strip("〜～"), lv)
             KANA.setdefault(w[1], lv)  # 文章寫成假名時（きれい＝奇麗）用讀音對
+    # 舊制字表漏收或寫法不同、但初級一定會學的詞
+    for w in "日本 日本人 日本語 台湾 東京 そして ほか 一回 終わる 会社 人たち 始める 大変 楽しい 分かる インターネット テレビ番組".split():
+        out[w] = "N5"
     if len(out) < 5000:
         raise SystemExit(f"單字表讀取異常，只有 {len(out)} 字")
     return out
@@ -103,7 +106,7 @@ def tokens(text):
         i += 1
         s, pos = m.surface(), m.part_of_speech()
         num, prev = re.search(r"[0-9０-９]+$", prev), prev + s
-        rt = ruby(s, hira(m.reading_form()))
+        rt = ruby(s, hira(m.reading_form()).replace("いちせん", "いっせん"))
         if m.dictionary_form() == "言う":
             rt = rt.replace("[ゆ]", "[い]")
         if num and s in COUNTER:  # 斷詞器常把 28日 標成「か」
@@ -118,6 +121,21 @@ def tokens(text):
         else:
             add(rt)
     return out
+
+
+def mark(s):
+    """整句標音：漢字[讀音]…"""
+    return "".join(t if isinstance(t, str) else t[0] for t in tokens(s))
+
+
+def mark_ja(s):
+    """括號裡的中文註解不標音"""
+    return "".join(x if x.startswith("（") and not re.search(r"[ぁ-ゖァ-ヺ]", x) else mark(x) for x in re.split(r"(（[^）]*）)", s))
+
+
+def mark_mixed(s):
+    """中日夾雜的接續說明：只標帶送假名、且在字表裡的日文詞"""
+    return "".join(ruby(m.surface(), "いう" if m.surface() == "言う" else hira(m.reading_form())) if re.search(KANJI, m.surface()) and m.surface() != "去る" and re.search(r"[ぁ-ゖ]", m.surface()) and (m.dictionary_form() in VOCAB or m.normalized_form() in VOCAB) else m.surface() for m in _tok.tokenize(s, tokenizer.Tokenizer.SplitMode.B))
 
 
 def level_of(tok):

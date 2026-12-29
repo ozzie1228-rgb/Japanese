@@ -41,12 +41,12 @@ function freshWords(n){ // 打散五十音順序，避免連續背到相似的�
 // =====================================================================
 const TASKS = () => {
   const L = log(), p = PACE[S.pace], g = GRAMMAR.filter(x => x.lv === S.level), nx = g.find(x => !S.gdone[x.id]), due = dueKeys().length, left = Math.max(0, p.n - (L.new || 0));
-  const newsFirst = LV_INDEX(S.level) >= 2;
   return [
     { ic:'🔁', t:'複習到期的字', d:due ? `${due} 個字等你` : '今天沒有到期的字', ok:!due, go:'startCards("due")', b:'複習' },
     { ic:'📚', t:`學 ${p.n} 個新單字`, d:`${S.level}，今天已學 ${Math.min(L.new || 0, p.n)} 個`, ok:!left || !freshWords(1).length, go:'startCards("new")', b:'開始' },
     { ic:'🧱', t:'一課文法', d:nx ? `下一課：${nx.p}` : `${S.level} 核心課都學完了，接著看完整清單`, ok:!!L.gram, go:nx ? `gramId="${nx.id}";gramMode="core";renderGrammar();switchTab("grammar")` : 'gramMode="list";renderGrammar();switchTab("grammar")', b:'上課' },
-    { ic:'📖', t:newsFirst ? '讀一篇時事或文章' : '讀一篇短文', d:'點任何字都能查，讀完做理解題', ok:!!L.read, go:`readTab="${newsFirst ? 'news' : 'graded'}";openRead()`, b:'閱讀' },
+    { ic:'📖', t:`讀一篇 ${S.level} 的時事`, d:'附生詞、慣用語、文法和口語說法', ok:!!L.read, go:'readTab="news";openRead()', b:'閱讀' },
+    { ic:'💬', t:'標準語和口語，練 5 題', d:'課本怎麼教，日本人平常怎麼說', ok:!!L.reg, go:'startReg()', b:'練習' },
     { ic:'🗣️', t:'開口跟讀一段對話', d:'生活日語。放慢聽一次，再同步念出來', ok:!!L.speak, go:'mark("speak");switchTab("scen")', b:'跟讀' },
     { ic:'🎯', t:'十題測驗', d:'單字、文法、情境、聽力混合', ok:!!L.quiz, go:'startQuiz();switchTab("quiz")', b:'測驗' },
   ];
@@ -115,8 +115,8 @@ function renderCards(){
   const o = c.q[c.i], show = c.mode === 'new' && !c.q[c.i].again || c.flip;
   el.innerHTML = `<div class="max-w-md mx-auto space-y-4"><div class="flex justify-between text-sm font-bold"><span class="text-matcha">${c.mode === 'new' ? '新單字' : '複習'}　${o.lv || '自選'}</span><span>${c.i + 1} / ${c.q.length}</span></div>
     <div class="bg-card border-2 border-matcha/40 rounded-3xl min-h-[260px] p-6 flex flex-col items-center justify-center text-center gap-3">
-      <div lang="ja" class="text-4xl font-bold leading-loose">${show ? vRuby([o.w, o.r]) : esc(o.w)}</div>
-      ${show ? `<div class="text-xl font-bold">${esc(o.zh) || '（沒有釋義）'}</div>${W.romaji ? `<div class="text-sm text-matcha">${toRomaji(o.r.replace(/[〜～]/g, ''))}</div>` : ''}${btnSpeak(vSpeak([o.w, o.r]))}` : `<div class="text-sm text-sumi/60">先說出讀音和意思，再看答案</div>`}</div>
+      <div lang="ja" class="text-4xl font-bold leading-loose">${show || W.furigana ? vRuby([o.w, o.r]) : esc(o.w)}</div>
+      ${show ? `<div class="text-xl font-bold">${esc(o.zh) || '（沒有釋義）'}</div>${W.romaji ? `<div class="text-sm text-matcha">${toRomaji(o.r.replace(/[〜～]/g, ''))}</div>` : ''}${btnSpeak(vSpeak([o.w, o.r]))}` : `<div class="text-sm text-sumi/60">${W.furigana ? '先說出意思，再看答案' : '先說出讀音和意思，再看答案'}</div>`}</div>
     ${show ? (c.mode === 'new' && !o.again ? `<div class="grid grid-cols-2 gap-3"><button class="${BTN2}" onclick="cardGo(2)">早就會了</button><button class="${BTN}" onclick="cardGo(1)">記一下，下一個</button></div>`
       : `<div class="grid grid-cols-3 gap-2"><button class="${BTN2} !text-terracotta" onclick="cardGo(0)">忘了</button><button class="${BTN2}" onclick="cardGo(1)">記得</button><button class="${BTN}" onclick="cardGo(2)">很熟</button></div>`)
       : `<button class="${BTN} w-full" onclick="cards.flip=true;renderCards()">看答案</button>`}
@@ -133,7 +133,7 @@ function cardGo(q){
 // =====================================================================
 // 閱讀：分級讀物／文學／時事
 // =====================================================================
-let readTab = 'graded', art = null, hiNew = true, newsDay = null;
+let readTab = 'news', art = null, hiNew = true, newsDay = null;
 function openRead(){ art = null; switchTab('read'); }
 const cover = a => { let k = 0, n = 0; a.p.forEach(p => p.forEach(t => { if (Array.isArray(t) && !t[4]) { n++; if (knows(look(t, a.gl))) k++; } })); return n ? Math.round(k / n * 100) : 0; };
 const plainOf = p => p.map(t => raw(Array.isArray(t) ? t[0] : t)).join('');
@@ -141,7 +141,7 @@ const inline = ts => ts.map(t => rb(Array.isArray(t) ? t[0] : t)).join('');
 const lvTag = lv => `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-matchaLight text-matcha">${lv}</span>`;
 async function renderRead(){
   const el = $('sec-read'); if (art) return renderArticle();
-  const tabs = [['graded', '分級讀物'], ['news', '日本時事'], ['lit', '文學作品']];
+  const tabs = [['news', '日本時事'], ['graded', '分級短文'], ['lit', '文學作品']];
   const head = `<div class="flex flex-wrap items-center gap-2">${tabs.map(([k, n]) => `<button onclick="readTab='${k}';renderRead()" class="px-4 py-2 rounded-2xl text-sm font-bold border ${readTab === k ? 'bg-matcha text-white border-matcha' : 'bg-card border-borderWarm'}">${n}</button>`).join('')}</div>`;
   const at = readTab; el.innerHTML = head + `<p class="py-8 text-sumi/60">載入中…</p>`;
   let body;
@@ -151,28 +151,39 @@ async function renderRead(){
 }
 const row = (go, title, sub, right, done) => `<button onclick='${go}' class="w-full text-left bg-card border border-borderWarm hover:border-matcha rounded-2xl p-4 flex items-center justify-between gap-3"><div class="min-w-0"><div lang="ja" class="font-bold text-lg leading-loose">${done ? '✅ ' : ''}${title}</div><div class="text-sm text-sumi/70">${sub}</div></div><div class="shrink-0 text-right text-sm">${right}</div></button>`;
 async function listGraded(){
-  const d = await loadJSON('data/readings.json');
-  return LEVELS.map(l => { const r = d.filter(x => x.lv === l.id); return r.length ? `<h3 class="font-bold mt-2">${l.label}</h3><div class="grid md:grid-cols-2 gap-3">${r.map(x => row(`openArt("graded","${x.id}")`, inline(x.tt), `${esc(x.title_zh)}・${x.n} 字`, `認得 ${cover(x)}%`, S.readDone['g:' + x.id])).join('')}</div>` : ''; }).join('');
+  const r = (await loadJSON('data/readings.json')).filter(x => x.lv === S.level);
+  return `<h3 class="font-bold text-lg">${S.level} 短文</h3><div class="grid md:grid-cols-2 gap-3">${r.map(x => row(`openArt("graded","${x.id}")`, inline(x.tt), `${esc(x.title_zh)}・${x.n} 字`, `認得 ${cover(x)}%`, S.readDone['g:' + x.id])).join('')}</div>`;
 }
 async function listNews(){
+  const lv = S.level, list = await loadJSON(`data/levels/${lv}.json`), days = [...new Set(list.map(a => a.date))];
+  let more = '';
+  try { more = await listRaw(lv); } catch (e) {}
+  return `<div><h3 class="font-bold text-lg">${lv} 程度的日本時事</h3><p class="text-sm text-sumi/70 mt-1">依日文新聞改寫成 ${lv} 的字和句型。想看其他難度，切換上方的級別。</p></div>
+    ${days.map(d => `<h4 class="font-bold text-matcha">${esc(d)}</h4><div class="grid md:grid-cols-2 gap-3">${list.filter(a => a.date === d).map(a => row(`openArt("lv","${esc(a.id)}")`, inline(a.tt), `${esc(a.title_zh)}・${a.n} 字`, `認得 ${cover(a)}%`, S.readDone['v:' + a.date + a.id])).join('')}</div>`).join('') || '<p>這一級還沒有文章。</p>'}${more}`;
+}
+function levelOf(ts){ // 85% 以上的字落在該級以內
+  const c = ts.filter(t => Array.isArray(t) && !t[4]).map(t => look(t, {}).lv); let k = 0;
+  for (const l of LEVELS) { k += c.filter(x => x === l.id).length; if (c.length && k / c.length >= .85) return l.id; } return 'N1';
+}
+async function listRaw(lv){ // 未改寫的原文與 NHK 標題，也只列出同級的
   const ix = await loadJSON('data/news/index.json'); newsDay = newsDay || ix.days[0].d;
-  const n = await loadJSON(`data/news/${newsDay}.json`);
-  const cats = [...new Set(n.heads.map(h => h.cat))];
-  return `<div class="flex flex-wrap items-center justify-between gap-3"><h3 class="font-bold text-lg">${newsDay} 的時事</h3><select onchange="newsDay=this.value;renderRead()" class="px-3 py-2 rounded-xl border border-borderWarm bg-card text-sm" aria-label="選擇日期">${ix.days.map(x => `<option ${x.d === newsDay ? 'selected' : ''}>${esc(x.d)}</option>`).join('')}</select></div>
-    ${n.articles.length ? `<div class="grid md:grid-cols-2 gap-3">${n.articles.map((a, i) => row(`openArt("news",${i})`, inline(a.tt), `${esc(a.name)}・${esc(a.date)}・${a.n} 字${a.easy ? '・有簡易版' : ''}`, `${lvTag(a.lv)}<br>認得 ${cover(a)}%`, S.readDone['n:' + a.url])).join('')}</div>` : '<p class="text-sm text-sumi/70">這天沒有全文文章。</p>'}
-    ${n.heads.length ? `<div class="${CARD}"><h3 class="font-bold text-lg">NHK 標題</h3><p class="text-sm text-sumi/70 mt-1">標題常省略助詞和句尾，是讀新聞的第一關。點字查意思，內文請到 NHK 閱讀（可能需要登入或收信契約）。</p>${cats.map(c => `<h4 class="font-bold text-matcha mt-4">${esc(c)}</h4>${n.heads.map((h, i) => [h, i]).filter(([h]) => h.cat === c).map(([h, i]) => `<div class="flex items-start gap-2 py-2 border-b border-borderWarm/70"><p lang="ja" class="flex-1 leading-loose">${words(h.t, {}, 'h' + i)}</p>${btnSpeak(plainOf(h.t))}<a class="text-sm text-matcha underline py-1.5" href="${/^https?:/.test(h.url) ? esc(h.url) : '#'}" target="_blank" rel="noopener">原文</a></div>`).join('')}`).join('')}</div>` : ''}`;
+  const n = await loadJSON(`data/news/${newsDay}.json`), heads = n.heads.map((h, i) => [h, i]).filter(([h]) => levelOf(h.t) === lv), cats = [...new Set(heads.map(([h]) => h.cat))], arts = n.articles.map((a, i) => [a, i]).filter(([a]) => a.lv === lv);
+  return `${arts.length ? `<h3 class="font-bold text-lg pt-3">未改寫的原文</h3><div class="grid md:grid-cols-2 gap-3">${arts.map(([a, i]) => row(`openArt("news",${i})`, inline(a.tt), `${esc(a.name)}・${esc(a.date)}・${a.n} 字`, `認得 ${cover(a)}%`, S.readDone['n:' + a.url])).join('')}</div>` : ''}
+    ${heads.length ? `<div class="${CARD}"><h3 class="font-bold text-lg">NHK 標題</h3><p class="text-sm text-sumi/70 mt-1">標題常省略助詞和句尾。點字查意思，內文請到 NHK 閱讀（可能需要登入或收信契約）。</p>${cats.map(c => `<h4 class="font-bold text-matcha mt-4">${esc(c)}</h4>${heads.filter(([h]) => h.cat === c).map(([h, i]) => `<div class="flex items-start gap-2 py-2 border-b border-borderWarm/70"><p lang="ja" class="flex-1 leading-loose">${words(h.t, {}, 'h' + i)}</p>${btnSpeak(plainOf(h.t))}<a class="text-sm text-matcha underline py-1.5" href="${/^https?:/.test(h.url) ? esc(h.url) : '#'}" target="_blank" rel="noopener">原文</a></div>`).join('')}`).join('')}</div>` : ''}`;
 }
 async function listLit(){
+  if (S.level !== 'N1') return `<div class="${CARD}"><p class="font-bold">文學作品是 N1 程度</p><p class="text-sm text-sumi/70 mt-1">你現在是 ${S.level}，先讀同級的時事和短文。想先挑戰，把上方級別切到 N1。</p></div>`;
   const d = await loadJSON('data/lit/index.json'); if (!d.length) throw 0;
-  return `<p class="text-sm text-sumi/75">著作權已過期的日本近代短篇，出自青空文庫。用字較舊，建議 N2 以後挑戰。</p><div class="grid md:grid-cols-2 gap-3">${d.map(w => { const n = Array.from({ length:w.parts }, (_, i) => S.readDone[`l:${w.id}:${i}`]).filter(Boolean).length; return row(`openArt("lit","${w.id}",${Math.min(n, w.parts - 1)})`, esc(w.title), `${esc(w.author)}・${esc(w.zh)}`, `${w.n.toLocaleString()} 字<br>${n} / ${w.parts} 段`, n === w.parts); }).join('')}</div>`;
+  return `<p class="text-sm text-sumi/75">著作權已過期的日本近代短篇，出自青空文庫。用字較舊，難度約 N1。</p><div class="grid md:grid-cols-2 gap-3">${d.map(w => { const n = Array.from({ length:w.parts }, (_, i) => S.readDone[`l:${w.id}:${i}`]).filter(Boolean).length; return row(`openArt("lit","${w.id}",${Math.min(n, w.parts - 1)})`, rb(w.rt || w.title), `<span lang="ja">${rb(w.ra || w.author)}</span>・${esc(w.zh)}`, `${w.n.toLocaleString()} 字<br>${n} / ${w.parts} 段`, n === w.parts); }).join('')}</div>`;
 }
 async function openArt(kind, id, part = 0){
   try {
     if (kind === 'graded') { const a = (await loadJSON('data/readings.json')).find(x => x.id === id); art = { ...a, key:'g:' + id, by:'本站撰寫的分級讀物' }; }
+    else if (kind === 'lv') { const a = (await loadJSON(`data/levels/${S.level}.json`)).find(x => x.id === id); art = { ...a, key:'v:' + a.date + a.id, by:`依「${a.src}」的內容改寫成 ${a.lv} 程度（${a.lic}），改寫與解說由 AI 撰寫。` }; }
     else if (kind === 'news') { const a = (await loadJSON(`data/news/${newsDay}.json`)).articles[id]; art = { ...a, key:'n:' + a.url, by:`出典：${a.name}（${a.lic}）。加上標音與段落節錄，由本站加工。` }; }
-    else { const w = await loadJSON(`data/lit/${id}.json`); art = { ...w.parts[part], key:`l:${id}:${part}`, tt:[w.title + (w.parts.length > 1 ? `（${part + 1} / ${w.parts.length}）` : '')], url:w.url, by:`${w.author}。底本：青空文庫。`, next:part + 1 < w.parts.length ? [id, part + 1] : null }; }
+    else { const w = await loadJSON(`data/lit/${id}.json`); art = { ...w.parts[part], key:`l:${id}:${part}`, tt:[(w.rt || w.title) + (w.parts.length > 1 ? `（${part + 1} / ${w.parts.length}）` : '')], url:w.url, by:`${w.author}。底本：青空文庫。`, next:part + 1 < w.parts.length ? [id, part + 1] : null }; }
   } catch (e) { showToast('文章載入失敗，請稍後再試', '⚠️'); return; }
-  art.easyOn = false; renderRead(); window.scrollTo(0, 0);
+  renderRead(); window.scrollTo(0, 0);
 }
 // 每個實詞都是可點的按鈕；W0 登錄表記住點到哪個字
 let W0 = {};
@@ -183,27 +194,40 @@ function patterns(a){ // 對照完整文法清單，找出文中出現的句型
   return hit.sort((x, y) => LV_INDEX(y[0]) - LV_INDEX(x[0])).slice(0, 8);
 }
 function renderArticle(){
-  const a = art, ps = a.easyOn ? a.easy : a.p, zh = a.easyOn ? a.easy_zh : a.zh, pt = a.easyOn ? [] : patterns(a);
+  const a = art, ps = a.p, zh = a.zh;
   $('sec-read').innerHTML = `<button onclick="art=null;renderRead()" class="text-sm font-bold text-matcha min-h-[44px]">← 回到列表</button>
   <article class="${CARD} max-w-3xl"><div class="flex flex-wrap items-center gap-2 mb-2">${lvTag(a.lv)}<span class="text-sm text-sumi/70">你認得 ${cover(a)}% 的字</span></div>
     <h2 lang="ja" class="text-2xl font-bold leading-loose">${inline(a.tt)}</h2>
-    <div class="flex flex-wrap gap-2 my-3"><button onclick="toggleWheel('furigana')" class="px-3 py-2 rounded-xl text-sm font-bold border border-borderWarm ${W.furigana ? 'bg-matchaLight' : ''}">標音${W.furigana ? '開' : '關'}</button><button onclick="hiNew=!hiNew;renderArticle()" class="px-3 py-2 rounded-xl text-sm font-bold border border-borderWarm ${hiNew ? 'bg-matchaLight' : ''}">標出生字</button>${a.easy ? `<button onclick="art.easyOn=!art.easyOn;renderArticle()" class="px-3 py-2 rounded-xl text-sm font-bold border border-borderWarm ${a.easyOn ? 'bg-matchaLight' : ''}">${a.easyOn ? '看原文' : '簡易版（AI 改寫）'}</button>` : ''}</div>
+    <div class="flex flex-wrap gap-2 my-3"><button onclick="toggleWheel('furigana')" class="px-3 py-2 rounded-xl text-sm font-bold border border-borderWarm ${W.furigana ? 'bg-matchaLight' : ''}">標音${W.furigana ? '開' : '關'}</button><button onclick="hiNew=!hiNew;renderArticle()" class="px-3 py-2 rounded-xl text-sm font-bold border border-borderWarm ${hiNew ? 'bg-matchaLight' : ''}">標出生字</button></div>
     <div class="space-y-5">${ps.map((p, i) => `<div class="flex gap-2 items-start"><div class="flex-1 min-w-0"><p lang="ja" class="text-lg leading-[2.3]">${words(p, a.gl, i)}</p>${zh ? `<details class="mt-1"><summary class="text-sm text-matcha font-bold cursor-pointer">對照中文</summary><p class="text-sm mt-1">${esc(zh[i])}</p></details>` : ''}</div>${btnSpeak(plainOf(p), 0.9)}</div>`).join('')}</div>
     <p class="text-xs text-sumi/60 mt-6">${esc(a.by)}${a.url ? ` <a class="underline" href="${/^https?:/.test(a.url) ? esc(a.url) : '#'}" target="_blank" rel="noopener">看原文</a>` : ''}</p>
   </article>
-  ${pt.length ? `<div class="${CARD} max-w-3xl"><h3 class="font-bold">文中的句型</h3><div class="space-y-2 mt-3">${pt.map(([lv, g, c]) => `<div class="text-sm">${lvTag(lv)} <strong lang="ja">${rb(g[0])}</strong>　${esc(g[1])}</div>`).join('')}</div><p class="text-xs text-sumi/60 mt-3">以文字比對找出，偶爾會誤認。</p></div>` : ''}
+  ${studyPanel(a)}
   <div class="${CARD} max-w-3xl" id="aq"></div>`;
   a.qs = a.qs || makeQs(a); renderAq();
 }
+// 讀後學習：生詞、慣用語、文法、標準語與口語。時事改寫稿有寫好的解說，其他文章由字表和文法清單自動整理
+function autoVocab(a){ const seen = new Set(), out = []; a.p.forEach(p => p.forEach(t => { if (!Array.isArray(t) || t[4]) return; const o = look(t, a.gl); if (o.zh && !seen.has(o.w) && (!o.lv || LV_INDEX(o.lv) >= LV_INDEX(a.lv) || !knows(o))) { seen.add(o.w); out.push(o); } })); return out.slice(0, 20); }
+const vocabOf = a => a.words = a.words || (a.vocab ? a.vocab.map(([m, w, r, zh]) => ({ m, ...(DICT.get(w) || { w, r, lv:null }), zh })) : autoVocab(a));
+function studyPanel(a){
+  const v = vocabOf(a), box = (t, b) => `<div class="${CARD} max-w-3xl"><h3 class="font-bold text-lg">${t}</h3>${b}</div>`;
+  const g = a.grammar ? a.grammar : patterns(a).map(([lv, x]) => [x[0], x[1], '接續：' + x[2], x[3], x[4]]);
+  return (v.length ? box('生詞', `<button class="${BTN2} mt-3" onclick="studyAll()">全部加入複習</button><div class="divide-y divide-borderWarm mt-2">${v.map((o, i) => `<div class="flex items-center gap-3 py-2.5"><div class="flex-1 min-w-0"><span lang="ja" class="text-lg font-bold leading-loose">${o.m ? rb(o.m) : vRuby([o.w, o.r])}</span><span class="ml-3">${esc(o.zh)}</span></div>${btnSpeak(o.r)}${S.srs[srsKey(o)] ? '<span class="text-xs text-matcha font-bold w-14 text-center">已加入</span>' : `<button class="text-sm font-bold text-matcha underline w-14 min-h-[44px]" onclick="study(vocabOf(art)[${i}]);keepScroll()">加入</button>`}</div>`).join('')}</div>`) : '')
+    + (a.idioms ? box('慣用語', a.idioms.map(([w, zh, n]) => `<div class="mt-3"><strong lang="ja" class="text-lg leading-loose">${rb(w)}</strong>　${esc(zh)}<p class="text-sm text-sumi/75">${esc(n)}</p></div>`).join('')) : '')
+    + (g.length ? box('文法', g.map(([p, m, n, e, zh]) => `<div class="mt-4"><strong lang="ja" class="text-lg leading-loose text-matcha">${rb(p)}</strong>　<strong>${esc(m)}</strong><p class="text-sm text-sumi/75">${esc(n)}</p><p lang="ja" class="leading-loose mt-1">${rb(e)}</p><p class="text-sm">${esc(zh)}</p></div>`).join('') + (a.grammar ? '' : '<p class="text-xs text-sumi/60 mt-3">以文字比對找出，例句取自文法清單，偶爾會誤認。</p>')) : '')
+    + (a.talk ? box('新聞這樣寫，日本人這樣說', a.talk.map(([st, c, n]) => `<div class="grid sm:grid-cols-2 gap-x-4 gap-y-1 mt-4"><div><span class="text-xs text-sumi/60">標準語</span><p lang="ja" class="leading-loose">${rb(st)}</p></div><div><span class="text-xs text-terracotta font-bold">口語</span><p lang="ja" class="font-bold leading-loose">${rb(c)}</p></div><p class="sm:col-span-2 text-sm text-sumi/75">${esc(n)}</p></div>`).join('')) : '');
+}
+function keepScroll(){ const y = scrollY; renderArticle(); scrollTo(0, y); }
+function studyAll(){ vocabOf(art).forEach(study); keepScroll(); showToast('生詞都加入複習了，明天開始考你', '📌'); }
 function makeQs(a){
-  const out = (a.q || []).map(q => ({ q:q.q, ja:1, o:q.o, a:q.a }));
-  const pool = [], seen = new Set(); a.p.forEach((p, i) => p.forEach((t, j) => { if (!Array.isArray(t) || t[4]) return; const o = look(t, a.gl); if (o.zh && !seen.has(o.w)) { seen.add(o.w); pool.push({ o, u:!knows(o) }); } }));
-  shuffle(pool).sort((x, y) => y.u - x.u).slice(0, 4).forEach(({ o }) => { const d = shuffle((VOCAB[o.lv || S.level] || []).filter(w => w[2] !== o.zh && w[0] !== o.w)).slice(0, 2).map(w => w[2]); out.push({ q:`${o.w}（${o.r}）`, ja:1, tip:'這個字在文中是什麼意思？', o:[o.zh, ...d], a:`${o.w}＝${o.zh}`, k:o }); });
+  const out = (a.q || []).map(q => ({ h:rb(q.q), ja:1, o:q.o, a:q.a }));
+  const pool = vocabOf(a).map(o => ({ o, u:!knows(o) }));
+  shuffle(pool).sort((x, y) => y.u - x.u).slice(0, 4).forEach(({ o }) => { const d = shuffle((VOCAB[o.lv || S.level] || []).filter(w => w[2] !== o.zh && w[0] !== o.w)).slice(0, 2).map(w => w[2]); out.push({ h:o.m ? rb(o.m) : vRuby([o.w, o.r]), tip:'這個字在文中是什麼意思？', o:[o.zh, ...d], a:`${o.r}：${o.zh}`, k:o }); });
   return out.map(q => ({ ...q, ord:shuffle(q.o.map((_, i) => i)) }));
 }
 function renderAq(){
   const a = art, n = a.qs.length, d = a.qs.filter(q => q.got !== undefined).length;
-  $('aq').innerHTML = `<h3 class="font-bold text-lg">讀懂了嗎？</h3><div class="space-y-6 mt-4">${a.qs.map((q, i) => `<div><p class="text-sm text-sumi/70">${q.tip || '根據文章選出答案：'}</p><p lang="ja" class="font-bold leading-loose">${rb(q.q)}</p><div class="grid gap-2 mt-2">${q.ord.map(j => `<button ${q.got !== undefined ? 'disabled' : ''} onclick="answerAq(${i},${j})" class="text-left px-4 py-2.5 rounded-xl border font-bold ${q.got === undefined ? 'border-borderWarm hover:border-matcha' : j === 0 ? 'bg-matcha text-white border-matcha' : j === q.got ? 'border-terracotta text-terracotta line-through' : 'border-borderWarm text-sumi/50'}">${rb(q.o[j])}</button>`).join('')}</div>${q.got !== undefined ? `<p class="text-sm mt-2">${esc(q.a)}</p>` : ''}</div>`).join('')}</div>
+  $('aq').innerHTML = `<h3 class="font-bold text-lg">讀懂了嗎？</h3><div class="space-y-6 mt-4">${a.qs.map((q, i) => `<div><p class="text-sm text-sumi/70">${q.tip || '根據文章選出答案：'}</p><p lang="ja" class="font-bold leading-loose">${q.h}</p><div class="grid gap-2 mt-2">${q.ord.map(j => `<button ${q.got !== undefined ? 'disabled' : ''} onclick="answerAq(${i},${j})" ${q.ja ? 'lang="ja"' : ''} class="text-left px-4 py-2.5 rounded-xl border font-bold leading-loose ${q.got === undefined ? 'border-borderWarm hover:border-matcha' : j === 0 ? 'bg-matcha text-white border-matcha' : j === q.got ? 'border-terracotta text-terracotta line-through' : 'border-borderWarm text-sumi/50'}">${rb(q.o[j])}</button>`).join('')}</div>${q.got !== undefined ? `<p class="text-sm mt-2">${esc(q.a)}</p>` : ''}</div>`).join('')}</div>
     ${d === n ? `<div class="mt-6 flex flex-wrap items-center gap-3"><p class="font-bold">答對 ${a.qs.filter(q => q.got === 0).length} / ${n}。答錯的字已加入複習。</p>${a.next ? `<button class="${BTN}" onclick="openArt('lit','${a.next[0]}',${a.next[1]})">讀下一段</button>` : ''}<button class="${BTN2}" onclick="art=null;renderRead()">回到列表</button></div>` : ''}`;
 }
 function answerAq(i, j){ const q = art.qs[i]; if (q.got !== undefined) return; q.got = j; if (j && q.k) study(q.k); if (art.qs.every(x => x.got !== undefined) && !art.logged) { art.logged = 1; S.readDone[art.key] = today(); mark('read'); } renderAq(); }
@@ -223,3 +247,52 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeWord();
 // ---------------- 進度匯出／匯入（換裝置用） ----------------
 function exportProgress(){ const u = URL.createObjectURL(new Blob([JSON.stringify(S)], { type:'application/json' })), a = document.createElement('a'); a.href = u; a.download = `kotonoha-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); }
 async function importProgress(inp){ try { const j = JSON.parse(await inp.files[0].text()); if (!j || typeof j.vbox !== 'object' || !Array.isArray(j.visits)) throw 0; Object.assign(S, j); saveState(); location.reload(); } catch (e) { showToast('這不是 Kotonoha 的進度檔', '⚠️'); } inp.value = ''; }
+
+// =====================================================================
+// 標準語與口語
+// =====================================================================
+const CONTRACT = [['〜ている','〜てる','食[た]べている → 食[た]べてる'],['〜てしまう','〜ちゃう／〜じゃう','飲[の]んでしまう → 飲[の]んじゃう'],['〜ておく','〜とく','買[か]っておく → 買[か]っとく'],['〜なければ','〜なきゃ','行[い]かなければ → 行[い]かなきゃ'],['〜なくては','〜なくちゃ','寝[ね]なくては → 寝[ね]なくちゃ'],['〜ては／〜では','〜ちゃ／〜じゃ','見[み]てはだめ → 見[み]ちゃだめ'],['〜という／〜とは','〜って','林[りん]さんという人[ひと] → 林[りん]さんって人[ひと]'],['〜のだ／〜のです','〜んだ／〜んです','好[す]きなのだ → 好[す]きなんだ'],['〜らない','〜んない','わからない → わかんない'],['それは／これは','そりゃ／こりゃ','それはそうだ → そりゃそうだ'],['すごい（形容詞語尾 〜い）','〜え／促音','すごい → すげえ、高[たか]い → たっか'],['は・が・を','（省略）','ご飯[はん]を食[た]べた → ご飯[はん]食[た]べた']];
+const SLANG = [['推[お]し','最喜歡的偶像或角色'],['コスパ','性價比'],['ドタキャン','臨時取消'],['サボる','蹺課、偷懶'],['ググる','上網搜尋'],['レンチン','用微波爐加熱'],['ハマる','沉迷'],['へこむ','沮喪'],['ドン引[び]き','傻眼、倒彈'],['テンション','情緒、興致'],['バイト','打工'],['おごる','請客'],['ぶっちゃけ','老實說'],['詰[つ]んだ','完蛋了'],['バズる','爆紅'],['空気[くうき]を読[よ]む','察言觀色'],['爆睡[ばくすい]','睡死'],['ワンチャン','搞不好有機會'],['エモい','令人感動、有感觸'],['チャリ','腳踏車']];
+let regQ = null, rq = '';
+async function renderReg(){
+  const el = $('sec-reg'); if (regQ) return renderRegQ();
+  let d; try { d = await loadJSON('data/register.json'); } catch (e) { el.innerHTML = '<p>載入失敗，請重新整理。</p>'; return; }
+  el.innerHTML = `<div class="${CARD}"><h2 class="text-xl sm:text-2xl font-bold">課本這樣教，日本人這樣說</h2><p class="text-sm text-sumi/75 mt-1">同一個意思，考試考標準語，朋友聊天說口語，對長輩和客戶又是另一種。下面是 ${S.level} 該會的說法。</p>
+    <div class="flex flex-wrap gap-2 mt-4"><button class="${BTN}" onclick="startReg()">練 5 題</button><input id="reg-q" value="${esc(rq)}" oninput="rq=this.value;regList()" placeholder="搜尋全部級別" aria-label="搜尋說法" class="flex-1 min-w-[160px] px-3 py-2 rounded-xl border border-borderWarm bg-card"></div></div>
+    <div id="reg-list" class="space-y-3"></div>
+    <details class="${CARD}"><summary class="font-bold text-lg cursor-pointer">口語縮短規則（不分級）</summary><p class="text-sm text-sumi/75 mt-2">聽不懂日劇，多半是因為這些縮短。</p>${CONTRACT.map(([a, b, e]) => `<div class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 py-2.5 border-b border-borderWarm/70"><span lang="ja">${rb(a)}</span><strong lang="ja" class="text-terracotta">${rb(b)}</strong><span lang="ja" class="col-span-2 sm:col-span-1 text-sm leading-loose">${rb(e)}</span></div>`).join('')}</details>
+    <details class="${CARD}"><summary class="font-bold text-lg cursor-pointer">課本少教的流行語（不分級）</summary><div class="grid sm:grid-cols-2 gap-x-6 mt-2">${SLANG.map(([a, z]) => `<div class="flex justify-between gap-3 py-2 border-b border-borderWarm/70"><strong lang="ja" class="leading-loose">${rb(a)}</strong><span>${esc(z)}</span></div>`).join('')}</div></details>`;
+  regList();
+}
+function regList(){
+  const q = rq.trim(), d = store['data/register.json'].filter(x => q ? [x.s, x.zh, x.n, raw(x.std), raw(x.cas), raw(x.pol), kanaOf(x.std), kanaOf(x.cas)].join(' ').includes(q) : x.lv === S.level);
+  const col = (n, t, c) => `<div><span class="text-xs font-bold ${c}">${n}</span><div class="flex items-start gap-2"><p lang="ja" class="flex-1 text-lg font-bold leading-loose">${rb(t)}</p>${btnSpeak(t)}</div></div>`;
+  $('reg-list').innerHTML = d.map(x => `<div class="${CARD}"><p class="text-sm font-bold">${q ? lvTag(x.lv) + ' ' : ''}${esc(x.s)}　<span class="font-normal text-sumi/70">${esc(x.zh)}</span></p><div class="grid md:grid-cols-3 gap-x-5 gap-y-2 mt-2">${col('標準語（課本、檢定）', x.std, 'text-matcha')}${col('日本人平常說', x.cas, 'text-terracotta')}${col('對長輩、職場', x.pol, 'text-sumi/60')}</div><p class="text-sm text-sumi/75 mt-2">${esc(x.n)}</p></div>`).join('') || '<p>找不到符合的說法。</p>';
+}
+async function startReg(){
+  let d; try { d = (await loadJSON('data/register.json')).filter(x => x.lv === S.level); } catch (e) { showToast('載入失敗，請稍後再試', '⚠️'); return; }
+  regQ = { i:0, ok:0, q:shuffle(d).slice(0, 5).map((x, i) => { const k = i % 2 ? 'pol' : 'cas', o = [x[k], ...shuffle(d.filter(y => y !== x && y[k] !== x[k])).slice(0, 2).map(y => y[k])]; return { x, k, o, ord:shuffle([0, 1, 2]) }; }) };
+  switchTab('reg');
+}
+function renderRegQ(){
+  const r = regQ, el = $('sec-reg');
+  if (r.i >= r.q.length) { mark('reg'); const ok = r.ok; regQ = null; showToast(`答對 ${ok} / 5`, '💬'); return renderReg(); }
+  const q = r.q[r.i], x = q.x, d = q.got !== undefined;
+  el.innerHTML = `<div class="${CARD} max-w-2xl mx-auto space-y-4"><div class="flex justify-between text-sm font-bold"><span class="text-matcha">${x.lv}・${esc(x.s)}</span><span>${r.i + 1} / 5</span></div>
+    <div><span class="text-xs text-sumi/60">標準語</span><p lang="ja" class="text-2xl font-bold leading-loose">${rb(x.std)}</p></div><p class="font-bold">${q.k === 'cas' ? '和朋友聊天時，日本人會怎麼說？' : '對長輩或在職場，該怎麼說？'}</p>
+    <div class="grid gap-2.5">${q.ord.map(j => `<button lang="ja" ${d ? 'disabled' : ''} onclick="regQ.q[regQ.i].got=${j};if(!${j})regQ.ok++;renderRegQ()" class="text-left px-4 py-3 rounded-2xl border font-bold leading-loose ${!d ? 'border-borderWarm hover:border-matcha' : j === 0 ? 'bg-matcha text-white border-matcha' : j === q.got ? 'border-terracotta text-terracotta line-through' : 'border-borderWarm text-sumi/50'}">${rb(q.o[j])}</button>`).join('')}</div>
+    ${d ? `<p class="text-sm">${esc(x.zh)}　${esc(x.n)}</p><div class="flex gap-2 items-center"><button class="${BTN}" onclick="regQ.i++;renderRegQ()">${r.i < 4 ? '下一題' : '完成'}</button>${btnSpeak(q.o[0])}</div>` : ''}
+    <button class="text-sm text-sumi/60 min-h-[44px]" onclick="regQ=null;renderReg()">先離開</button></div>`;
+}
+
+// =====================================================================
+// 全站標音：原有課程中沒有標音的日文，依 furi.js 補上假名
+// =====================================================================
+function addFuri(root){
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), todo = []; let n;
+  while (n = w.nextNode()) { const p = n.parentElement; if (!p || !/[㐀-鿿々]/.test(n.data) || p.closest('ruby,script,option,select,textarea')) continue;
+    if (p.closest('[lang=ja]')) { const k = n.data.trim(); if (FURI[k]) todo.push([n, n.data.replace(k, () => '\u0001'), [FURI[k]]]); }
+    else if (n.data.includes('「')) { const got = []; const t = n.data.replace(/「([^「」]*)」/g, (m, x) => FURI[x] ? (got.push(FURI[x]), '「\u0001」') : m); if (got.length) todo.push([n, t, got]); } }
+  todo.forEach(([n, t, got]) => { const s = document.createElement('span'); s.innerHTML = t.split('\u0001').map((x, i) => esc(x) + (i < got.length ? `<span lang="ja">${rb(got[i])}</span>` : '')).join(''); n.replaceWith(s); });
+}
+if (typeof FURI === 'object') { let q = false; new MutationObserver(() => { if (q) return; q = true; requestAnimationFrame(() => { q = false; addFuri($('main')); }); }).observe($('main'), { childList:true, subtree:true }); }

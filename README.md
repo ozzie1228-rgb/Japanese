@@ -15,12 +15,14 @@
 | 青空文庫 | 近代短篇 | 著作權已過期 |
 | JMdict | 字表外的英文釋義 | CC BY-SA（EDRDG） |
 
-## 選用：AI 簡易版
-在 Settings → Secrets and variables → Actions 新增 `ANTHROPIC_API_KEY`，新文章就會多出 N4 程度的改寫、中文翻譯和理解題。API 依用量計費。
+## 分級時事
+`content/levels/日期.json` 是依當天新聞改寫的 N5–N1 文章，附生詞、慣用語、文法、口語說法和理解題。寫法見 `content/levels/寫作規則.md`。
+`scripts/build_levels.py` 會檢查難度，超出等級的文章不會上線。網站只顯示與目前級別相同的內容。
 
 ## 自己加內容
 - 分級讀物：編輯 `content/readings.txt`，格式寫在檔案開頭，標音會自動產生。
 - 文學作品：編輯 `content/aozora.json`，填青空文庫的 XHTML 網址。
+- 標準語與口語：編輯 `content/register.txt`，每行一組。
 - 補中文釋義：編輯 `content/glossary.json`。
 
 學習進度存在瀏覽器，換裝置請用頁尾的匯出／匯入。

@@ -1,6 +1,6 @@
 """把 content/readings.txt（分級讀物）與青空文庫作品轉成網站用的 JSON。"""
 import json, re
-from ja import ROOT, dump, get, pack, tokens
+from ja import ROOT, dump, get, mark, pack, tokens
 from update_news import strip
 
 
@@ -15,7 +15,7 @@ def readings():
         for l in lines:
             if l.startswith("Q "):
                 q, a, b, c, why = [x.strip() for x in l[2:].split("|")]
-                qs.append({"q": q, "o": [a, b, c], "a": why})
+                qs.append({"q": mark(q), "o": [mark(a), mark(b), mark(c)], "a": why})
         assert len(ja) == len(zh) and qs, rid
         d = pack(ja)
         out.append({"id": rid, "title": title, "tt": tokens(title), "title_zh": zh_title, "zh": zh, "q": qs, **d, "lv": lv})

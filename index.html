@@ -110,6 +110,7 @@
 
     <!-- 1. 假名 -->
     <section id="sec-today" class="space-y-5"></section>
+    <section id="sec-reg" class="hidden space-y-4"></section>
     <section id="sec-read" class="hidden space-y-4"></section>
     <section id="sec-kana" class="hidden space-y-5">
       <div id="kana-level-note"></div>
@@ -9654,8 +9655,8 @@ const LEVELS = [
   { id:'N5', label:'N5 入門', goal:'旅遊生存：假名＋常用句', vocabGoal:'約 800 字・100 漢字', wheels:{ furigana:true, romaji:true, zh:true } },
   { id:'N4', label:'N4 基礎', goal:'用て形串句、處理交通住宿', vocabGoal:'約 1,500 字・300 漢字', wheels:{ furigana:true, romaji:false, zh:true } },
   { id:'N3', label:'N3 進階', goal:'日常與打工職場、敬語入門', vocabGoal:'約 3,700 字・650 漢字', wheels:{ furigana:true, romaji:false, zh:false } },
-  { id:'N2', label:'N2 中高級', goal:'新聞、商務溝通', vocabGoal:'約 6,000 字・1,000 漢字', wheels:{ furigana:false, romaji:false, zh:false } },
-  { id:'N1', label:'N1 高級', goal:'社論、正式場合、細微語感', vocabGoal:'約 10,000 字・2,000 漢字', wheels:{ furigana:false, romaji:false, zh:false } },
+  { id:'N2', label:'N2 中高級', goal:'新聞、商務溝通', vocabGoal:'約 6,000 字・1,000 漢字', wheels:{ furigana:true, romaji:false, zh:false } },
+  { id:'N1', label:'N1 高級', goal:'社論、正式場合、細微語感', vocabGoal:'約 10,000 字・2,000 漢字', wheels:{ furigana:true, romaji:false, zh:false } },
 ];
 const LV_INDEX = id => LEVELS.findIndex(l => l.id === id);
 const W = { furigana:true, romaji:true, zh:true };
@@ -9672,7 +9673,7 @@ function setLevel(id, keepWheels){
   vUnit = 0; vPage = 0; vQuery = ''; vFilter = 'unit'; vcard = null; gQuery = '';
   renderKanaNote(); renderVocab(); scenId = null; renderScenList(); renderScenario();
   gramId = null; renderGrammar(); toolId = null; renderTools(); startQuiz();
-  if (curTab === 'today') renderToday(); else if (curTab === 'read') renderRead();
+  if (curTab === 'today') renderToday(); else if (curTab === 'read') { art = null; renderRead(); } else if (curTab === 'reg') { regQ = null; renderReg(); }
 }
 function applyFurigana(){ $('main').classList.toggle('hide-furigana', !W.furigana); }
 
@@ -9693,13 +9694,13 @@ function zhBlock(zh, cls = 'text-sm text-sumi/85'){
 // =====================================================================
 // 主分頁
 // =====================================================================
-const TABS = [['today','📅','今天'],['read','📖','閱讀・時事'],['kana','🔤','假名'],['vocab','📚','單字'],['scen','🧳','情境對話'],['grammar','🧱','文法'],['quiz','🎯','每日測驗']];
+const TABS = [['today','📅','今天'],['read','📖','閱讀・時事'],['reg','💬','標準／口語'],['kana','🔤','假名'],['vocab','📚','單字'],['scen','🧳','情境對話'],['grammar','🧱','文法'],['quiz','🎯','每日測驗']];
 let curTab = 'today';
 function switchTab(t){
   curTab = t;
   TABS.forEach(([id]) => $('sec-' + id).classList.toggle('hidden', id !== t));
   $('main-tabs').innerHTML = TABS.map(([id, ic, n], i) => `<button onclick="switchTab('${id}')" class="px-4 py-2 rounded-2xl text-sm flex items-center gap-2 border ${id === t ? 'font-bold bg-matcha text-white border-matcha' : 'font-medium bg-card text-sumi/75 border-borderWarm hover:border-matcha'}"><span>${ic}</span><span>${i + 1}. ${n}</span></button>`).join('');
-  if (t === 'today') renderToday(); else if (t === 'read') renderRead();
+  if (t === 'today') renderToday(); else if (t === 'read') renderRead(); else if (t === 'reg') renderReg();
   window.scrollTo({ top:0, behavior:'smooth' });
 }
 
@@ -10344,6 +10345,7 @@ window.addEventListener('DOMContentLoaded', () => {
   loadState(); recordVisit();
   $('streak-badge').textContent = `連續 ${calcStreak()} 天`;
   renderKana(); initKanaQuiz();
+  if (!S.furiOn) { S.furiOn = 1; if (S.wheels) S.wheels.furigana = true; }   // 標音改為各級預設開啟
   if (S.wheels) Object.assign(W, S.wheels);
   setLevel(LEVELS.some(l => l.id === S.level) ? S.level : 'N5', !!S.wheels);
   switchTab('today');
@@ -10351,6 +10353,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
 </script>
 <div id="word-sheet" class="hidden fixed bottom-0 inset-x-0 z-40 bg-card border-t-2 border-matcha shadow-2xl" role="dialog" aria-label="單字"></div>
+<script src="assets/furi.js"></script>
 <script src="assets/plus.js"></script>
 </body>
 </html>
