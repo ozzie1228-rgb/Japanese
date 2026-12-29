@@ -109,7 +109,9 @@
   <main id="main" class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6">
 
     <!-- 1. 假名 -->
-    <section id="sec-kana" class="space-y-5">
+    <section id="sec-today" class="space-y-5"></section>
+    <section id="sec-read" class="hidden space-y-4"></section>
+    <section id="sec-kana" class="hidden space-y-5">
       <div id="kana-level-note"></div>
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div class="lg:col-span-7 bg-card border border-borderWarm rounded-3xl p-5 sm:p-6 space-y-4">
@@ -190,7 +192,8 @@
   <footer class="border-t border-borderWarm bg-sand/50 py-5 mt-8">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-sumi/65">
       <div>コトノハ Kotonoha — N5–N1 情境日語學習系統</div>
-      <div>單字依 JLPT 舊制出題基準分級（官方 2010 年後未公布字表）；進度存在本機瀏覽器</div>
+      <div>單字依 JLPT 舊制出題基準分級（官方 2010 年後未公布字表）；進度存在本機瀏覽器。<button class="underline" onclick="exportProgress()">匯出進度</button>・<label class="underline cursor-pointer">匯入進度<input type="file" accept=".json" class="hidden" onchange="importProgress(this)"></label></div>
+      <div>字表外的英文釋義取自 JMdict（EDRDG，CC BY-SA）</div>
     </div>
   </footer>
 <script>
@@ -9669,6 +9672,7 @@ function setLevel(id, keepWheels){
   vUnit = 0; vPage = 0; vQuery = ''; vFilter = 'unit'; vcard = null; gQuery = '';
   renderKanaNote(); renderVocab(); scenId = null; renderScenList(); renderScenario();
   gramId = null; renderGrammar(); toolId = null; renderTools(); startQuiz();
+  if (curTab === 'today') renderToday(); else if (curTab === 'read') renderRead();
 }
 function applyFurigana(){ $('main').classList.toggle('hide-furigana', !W.furigana); }
 
@@ -9679,7 +9683,7 @@ function wheelsBar(){
     <div class="flex flex-wrap gap-2">${Object.keys(labels).map(k => `<button onclick="toggleWheel('${k}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${W[k] ? 'bg-matchaLight border-matcha text-matcha' : 'bg-sand/60 border-borderWarm text-sumi/60'}">${W[k] ? '✓' : '○'} ${labels[k]}</button>`).join('')}</div>
   </div>`;
 }
-function toggleWheel(k){ W[k] = !W[k]; S.wheels = { ...W }; saveState(); applyFurigana(); renderScenario(); renderGrammarDetail(); renderVocab(); }
+function toggleWheel(k){ W[k] = !W[k]; S.wheels = { ...W }; saveState(); applyFurigana(); renderScenario(); renderGrammarDetail(); renderVocab(); if (curTab === 'read') renderRead(); }
 // 中文翻譯：關閉時改成「點開對答案」，先自己理解再核對
 function zhBlock(zh, cls = 'text-sm text-sumi/85'){
   return W.zh ? `<div class="${cls} mt-1">${esc(zh)}</div>`
@@ -9689,12 +9693,13 @@ function zhBlock(zh, cls = 'text-sm text-sumi/85'){
 // =====================================================================
 // 主分頁
 // =====================================================================
-const TABS = [['kana','🔤','假名'],['vocab','📚','單字'],['scen','🧳','情境對話'],['grammar','🧱','文法'],['quiz','🎯','每日測驗']];
-let curTab = 'scen';
+const TABS = [['today','📅','今天'],['read','📖','閱讀・時事'],['kana','🔤','假名'],['vocab','📚','單字'],['scen','🧳','情境對話'],['grammar','🧱','文法'],['quiz','🎯','每日測驗']];
+let curTab = 'today';
 function switchTab(t){
   curTab = t;
   TABS.forEach(([id]) => $('sec-' + id).classList.toggle('hidden', id !== t));
   $('main-tabs').innerHTML = TABS.map(([id, ic, n], i) => `<button onclick="switchTab('${id}')" class="px-4 py-2 rounded-2xl text-sm flex items-center gap-2 border ${id === t ? 'font-bold bg-matcha text-white border-matcha' : 'font-medium bg-card text-sumi/75 border-borderWarm hover:border-matcha'}"><span>${ic}</span><span>${i + 1}. ${n}</span></button>`).join('');
+  if (t === 'today') renderToday(); else if (t === 'read') renderRead();
   window.scrollTo({ top:0, behavior:'smooth' });
 }
 
@@ -10050,7 +10055,7 @@ function renderGrammarList(){
         ${core ? `<button onclick="openCore('${core}')" class="text-xs font-bold text-terracotta">📖 看完整課程（含練習題）</button>` : ''}
       </div>`; }).join('')}</div>`;
 }
-function toggleListDone(p){ const k = gKey(S.level, p); S.gdone[k] = !S.gdone[k]; saveState(); renderGrammar(); }
+function toggleListDone(p){ const k = gKey(S.level, p); S.gdone[k] = !S.gdone[k]; if (S.gdone[k]) mark('gram'); saveState(); renderGrammar(); }
 function openCore(id){ gramId = id; gramMode = 'core'; renderGrammar(); window.scrollTo({ top:$('gram-detail').offsetTop - 140, behavior:'smooth' }); }
 function renderGrammarDetail(){
   if (gramMode === 'list') { renderGrammarList(); return; }
@@ -10083,7 +10088,7 @@ function answerGram(btn, ok){
   fb.className = `text-sm p-3 rounded-xl ${ok ? 'bg-matchaLight text-matcha font-medium' : 'bg-card text-terracotta border border-terracotta/40'}`;
   fb.innerHTML = ok ? `🎉 ${esc(g.q.a)}${S.gdone[g.id] ? '' : ` <button onclick="toggleDone('${g.id}')" class="ml-2 underline font-bold">標記為已學會</button>`}` : '💡 再看一次上方的「怎麼接」和例句，換一個試試。';
 }
-function toggleDone(id){ S.gdone[id] = !S.gdone[id]; saveState(); renderGrammar(); }
+function toggleDone(id){ S.gdone[id] = !S.gdone[id]; if (S.gdone[id]) mark('gram'); saveState(); renderGrammar(); }
 
 // ---------------- 互動工具 ----------------
 const TOOLS = [
@@ -10287,6 +10292,7 @@ function renderQuiz(){
   const w = $('quiz-wrap'), n = QZ.qs.length;
   if (!n) { w.innerHTML = readinessCard() + `<div class="text-center space-y-4 py-6"><div class="text-4xl">📭</div><p class="font-bold">錯題本目前是空的</p><button onclick="startQuiz()" class="px-5 py-3 rounded-2xl bg-matcha text-white font-bold text-sm">開始 ${S.level} 測驗</button></div>`; return; }
   if (QZ.i >= n) {
+    if (!QZ.logged) { QZ.logged = true; mark('quiz'); }
     if (!QZ.review) { S.best[S.level] = Math.max(S.best[S.level] || 0, QZ.score); saveState(); }
     w.innerHTML = readinessCard() + `<div class="text-center space-y-5 py-4">
       <div class="w-20 h-20 mx-auto rounded-3xl bg-matchaLight flex items-center justify-center text-4xl">${QZ.score >= n * 0.8 ? '🎉' : '🌱'}</div>
@@ -10340,9 +10346,11 @@ window.addEventListener('DOMContentLoaded', () => {
   renderKana(); initKanaQuiz();
   if (S.wheels) Object.assign(W, S.wheels);
   setLevel(LEVELS.some(l => l.id === S.level) ? S.level : 'N5', !!S.wheels);
-  switchTab('scen');
+  switchTab('today');
 });
 
 </script>
+<div id="word-sheet" class="hidden fixed bottom-0 inset-x-0 z-40 bg-card border-t-2 border-matcha shadow-2xl" role="dialog" aria-label="單字"></div>
+<script src="assets/plus.js"></script>
 </body>
 </html>

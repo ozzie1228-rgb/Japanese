@@ -101,8 +101,10 @@ def from_wikipedia(seen):
         try:
             top = json.loads(get(f"https://wikimedia.org/api/rest_v1/metrics/pageviews/top/ja.wikipedia/all-access/{d:%Y/%m/%d}"))
             names = [a["article"] for a in top["items"][0]["articles"] if ":" not in a["article"] and a["article"] != "メインページ"][:40]
-            q = urllib.parse.urlencode({"action": "query", "format": "json", "prop": "extracts|categories", "exintro": 1, "explaintext": 1, "exlimit": 20, "cllimit": "max", "redirects": 1, "titles": "|".join(names[:20])})
-            pages = json.loads(get("https://ja.wikipedia.org/w/api.php?" + q))["query"]["pages"].values()
+            pages = []
+            for k in (0, 20):
+                q = urllib.parse.urlencode({"action": "query", "format": "json", "prop": "extracts|categories", "exintro": 1, "explaintext": 1, "exlimit": 20, "cllimit": "max", "redirects": 1, "titles": "|".join(names[k:k + 20])})
+                pages += json.loads(get("https://ja.wikipedia.org/w/api.php?" + q)).get("query", {}).get("pages", {}).values()
             order = {n.replace("_", " "): i for i, n in enumerate(names)}
             for p in sorted(pages, key=lambda p: order.get(p["title"], 99)):
                 url = "https://ja.wikipedia.org/wiki/" + urllib.parse.quote(p["title"])
@@ -115,7 +117,7 @@ def from_wikipedia(seen):
                 if sum(map(len, ps)) < 200:
                     continue
                 yield article("wiki", "ウィキペディア日本語版", "CC BY-SA 4.0", p["title"], url, d.isoformat(), ps); got += 1
-                if got >= PER_SOURCE:
+                if got > PER_SOURCE:
                     break
             break
         except Exception as e:

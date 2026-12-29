@@ -34,6 +34,8 @@ def literature():
                     raise ValueError("標題不符，請檢查網址")
                 body = h[h.index('class="main_text"'):]
                 body = body[body.index(">") + 1:body.index('class="bibliographical_information"')]
+                # 保留底本的標音：<ruby>蓮<rt>はす</rt></ruby> → {蓮|はす}
+                body = re.sub(r"(?is)<ruby>\s*<rb>([^<{}|]+)</rb>\s*<rp>[^<]*</rp>\s*<rt>([ぁ-ゖー]+)</rt>.*?</ruby>", r"{\1|\2}", body)
                 ps = [t for t in (strip(x) for x in re.split(r"(?i)<br\s*/?>|</?div[^>]*>|</?h\d[^>]*>", body)) if t]
                 parts, cur = [], []
                 for p in ps:
